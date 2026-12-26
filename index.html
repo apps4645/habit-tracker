@@ -831,6 +831,14 @@ html[data-theme='dark'] .kview, html[data-theme='dark'] .kpage { --n-protein: #5
   .khbig { font-size: 38px; line-height: 42px; }
 }
 
+/* Zeitlinie mit allen Stunden: leere Stunden als schmale Zeile mit Plus */
+.khour:not(.filled) { min-height: 44px; align-items: center; }
+.khour:not(.filled) .khlabel { padding: 0; opacity: 0.7; font-weight: 500; }
+.khour:not(.filled) .khlabel::after { display: none; }
+.khadd { position: relative; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; color: var(--ink-2); }
+.khadd::before { content: ''; position: absolute; left: 4px; right: 44px; top: 50%; border-top: 1px dashed var(--line); }
+.khour.filled .khlabel::after { top: 38px; }
+
 /* Neue Struktur: Leiste mit Plus in der Mitte, Unterseiten, Heute als Tagesübersicht, Einstellungen mit Zeilen. */
 
 /* ---------- Leiste ---------- */
