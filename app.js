@@ -259,10 +259,12 @@
     if (text(e.series, 80) && e.series) out.series = e.series;
     return out;
   }
+  var TARGET_MODES = ["rest", "lowcarb", "moderat", "lowfat"];
   function cleanTarget(t) {
     if (!t || typeof t !== "object" || !isDay(t.from)) return null;
     const out = { from: t.from, kcal: nullable(t.kcal ?? null, 2e4) ? t.kcal ?? null : null };
     for (const n of ["protein", "carbs", "fat", "fiber"]) out[n] = nullable(t[n] ?? null, 2e3) ? t[n] ?? null : null;
+    if (TARGET_MODES.includes(t.mode)) out.mode = t.mode;
     return out;
   }
   var unique = (list3, key) => [...new Map(list3.map((i) => [key(i), i])).values()];
@@ -2289,9 +2291,42 @@ Schnittlauch|salat|P|30|0.7|1.6|3.6|4|kräuter`
     if (old && old.measure !== food2.measure) delete food2.last;
     return { food: food2 };
   }
-  function readTarget(form) {
+  var SPLITS = {
+    hand: { name: "Von Hand", text: "Du trägst alle Werte selbst ein.", computed: [] },
+    rest: { name: "Kohlenhydrate füllen auf", text: "Du gibst Kalorien, Eiweiß und Fett vor. Die übrigen Kalorien werden zu Kohlenhydraten.", computed: ["carbs"] },
+    lowcarb: { name: "Low Carb", text: "Kohlenhydrate sind 20 % der Kalorien. Fett füllt den Rest auf.", computed: ["carbs", "fat"], share: { carbs: 0.2 } },
+    moderat: { name: "Moderat", text: "Fett ist 30 % der Kalorien. Kohlenhydrate füllen den Rest auf.", computed: ["carbs", "fat"], share: { fat: 0.3 } },
+    lowfat: { name: "Low Fat", text: "Fett ist 20 % der Kalorien. Kohlenhydrate füllen den Rest auf.", computed: ["carbs", "fat"], share: { fat: 0.2 } }
+  };
+  var splitOf = (mode) => Object.hasOwn(SPLITS, mode) ? mode : "hand";
+  function splitMacros(mode, kcal2, protein, fat, fiber = 0) {
+    const split = SPLITS[splitOf(mode)];
+    const ok = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+    if (!split.computed.length || !ok(kcal2) || !ok(protein)) return null;
+    const grams = (energy, per) => Math.max(0, Math.round(energy / per));
+    const left = kcal2 - protein * 4 - (ok(fiber) ? fiber * 2 : 0);
+    if (split.share?.carbs) {
+      const carbs = grams(kcal2 * split.share.carbs, 4);
+      return { carbs, fat: grams(left - carbs * 4, 9) };
+    }
+    const fatGrams = split.share?.fat ? grams(kcal2 * split.share.fat, 9) : fat;
+    if (!ok(fatGrams)) return null;
+    return { carbs: grams(left - fatGrams * 9, 4), fat: fatGrams };
+  }
+  function withSplit(form) {
+    const mode = splitOf(form.mode);
+    const made = splitMacros(mode, optional2(form.kcal, 2e4), optional2(form.protein, 2e3), optional2(form.fat, 2e3), optional2(form.fiber, 2e3));
+    if (!made) return SPLITS[mode].computed.length ? { ...form, ...Object.fromEntries(SPLITS[mode].computed.map((n) => [n, ""])) } : form;
+    return { ...form, ...Object.fromEntries(SPLITS[mode].computed.map((n) => [n, String(made[n])])) };
+  }
+  function readTarget(raw) {
+    const form = withSplit(raw);
     const target = { from: form.from, kcal: optional2(form.kcal, 2e4) };
     for (const n of MACROS) target[n] = optional2(form[n], 2e3);
+    if (splitOf(form.mode) !== "hand") {
+      target.mode = splitOf(form.mode);
+      if (target.kcal === null || target.protein === null || target.mode === "rest" && target.fat === null) return fail(target.mode === "rest" ? "Für diese Aufteilung braucht es Kalorien, Eiweiß und Fett." : "Für diese Aufteilung braucht es Kalorien und Eiweiß.", "kt-kcal");
+    }
     if (!isDay(form.from) || Object.values(target).some(Number.isNaN)) return fail("Die Ziele müssen Zahlen sein. Leere Felder sind in Ordnung.", "kt-kcal");
     return { target };
   }
@@ -5097,9 +5132,16 @@ ${range2 ? `<div class="field"><p class="flabel">Nur an diesen Wochentagen</p><d
     return page2("Kopieren auf …", "kc-copy-title", body, foot, "Abbrechen");
   }
   function targetSheet(app2, sheet) {
-    const field2 = (key, unit) => `<div class="field"><label for="kt-${key}">${NUTRIENT_NAMES[key]}</label><input class="input" id="kt-${key}" inputmode="decimal" autocomplete="off" data-k="${key}" value="${esc(sheet[key] ?? "")}" placeholder="${unit}"></div>`;
+    const mode = splitOf(sheet.mode);
+    const made = SPLITS[mode].computed;
+    const shown = withSplit(sheet);
+    const field2 = (key, unit) => {
+      const auto = made.includes(key);
+      return `<div class="field"><label for="kt-${key}">${NUTRIENT_NAMES[key]}${auto ? " <small>berechnet</small>" : ""}</label><input class="input${auto ? " computed" : ""}" id="kt-${key}" inputmode="decimal" autocomplete="off" data-k="${key}" value="${esc(shown[key] ?? "")}" placeholder="${auto ? "–" : unit}"${auto ? ' readonly tabindex="-1"' : ""}></div>`;
+    };
     return `<div class="layer" data-action="backdrop"><form class="sheet" data-form="kcal-target" role="dialog" aria-modal="true" aria-labelledby="kt-title" novalidate><div class="grab" aria-hidden="true"></div>
 <div class="sheet-head"><h1 id="kt-title">Ziele</h1><p class="hint">Trag ein, was du dir vornimmst. Felder kannst du leer lassen. Die Ziele gelten ab ${shortDate(sheet.from)}; frühere Tage behalten ihre damaligen Ziele.</p></div>
+<div class="field"><label for="kt-mode">Aufteilung</label><select class="input" id="kt-mode" data-k="mode">${Object.entries(SPLITS).map(([key, split]) => `<option value="${key}"${key === mode ? " selected" : ""}>${split.name}</option>`).join("")}</select><p class="hint">${SPLITS[mode].text}</p></div>
 ${field2("kcal", "kcal")}<div class="kgrid2">${field2("protein", "g")}${field2("carbs", "g")}${field2("fat", "g")}${field2("fiber", "g")}</div>
 <p class="hint" id="kt-note" aria-live="polite">${targetNotes(sheet).join(" ")}</p>
 ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
@@ -5735,7 +5777,7 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
         const from = k.day > app2.today ? k.day : app2.today;
         const t = targetOn(k.store.diary, from);
         const text3 = (n) => n === null || n === void 0 ? "" : num(n);
-        open({ kind: "kcal-target", from, kcal: text3(t?.kcal), protein: text3(t?.protein), carbs: text3(t?.carbs), fat: text3(t?.fat), fiber: text3(t?.fiber), error: "" }, "#kt-kcal");
+        open({ kind: "kcal-target", from, mode: splitOf(t?.mode), was: splitOf(t?.mode), kcal: text3(t?.kcal), protein: text3(t?.protein), carbs: text3(t?.carbs), fat: text3(t?.fat), fiber: text3(t?.fiber), error: "" }, "#kt-kcal");
       },
       "kcal-import": importForeign
     };
@@ -5764,6 +5806,18 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
         if (preview) preview.innerHTML = amountPreview(sheet);
       }
       if (sheet.kind === "kcal-target") {
+        if (key === "mode") {
+          if (el.value === "hand") Object.assign(sheet, withSplit({ ...sheet, mode: sheet.was }), { mode: "hand" });
+          sheet.was = el.value;
+          renderSheet();
+          document.getElementById("kt-mode")?.focus();
+          return true;
+        }
+        const made = withSplit(sheet);
+        for (const n of SPLITS[splitOf(sheet.mode)].computed) {
+          const box = document.getElementById(`kt-${n}`);
+          if (box) box.value = made[n];
+        }
         const note = document.getElementById("kt-note");
         if (note) note.textContent = targetNotes(sheet).join(" ");
       }
