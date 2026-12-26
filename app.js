@@ -2458,23 +2458,45 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
   // src/ui/kalorien.js
   var VIEWS = [["tag", "Tag"], ["monat", "Monat"], ["ziele", "Ziele"], ["gewicht", "Gewicht"]];
   var viewSeg = (now) => `<div class="seg u-mx-s" role="group" aria-label="Ansicht">${VIEWS.map(([key, text3]) => `<button data-action="kcal-view" data-view="${key}" aria-pressed="${now === key}">${text3}</button>`).join("")}</div>`;
+  var SOFT = { carbs: "Kohlen&shy;hydrate", fiber: "Ballast&shy;stoffe" };
+  function ring(percent, name) {
+    const size = 52;
+    const stroke = 6;
+    const r = (size - stroke) / 2;
+    const c = 2 * Math.PI * r;
+    const part = Math.max(0, Math.min(100, percent));
+    return `<svg class="kring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"></circle>${part ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--n-${name})" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * part / 100).toFixed(1)} ${c.toFixed(1)}"></circle>` : ""}</svg>`;
+  }
+  function weekStrip(app2, diary, day) {
+    const monday = weekStart(day);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+    const eaten = new Set(diary.entries.map((e) => e.day));
+    return `<div class="kweek" role="group" aria-label="Tag wählen">${days.map((d) => {
+      const verdict = d > app2.today ? null : foodVerdict(diary, d);
+      const state = !eaten.has(d) ? "" : d > app2.today ? "plan" : verdict === true ? "ok" : verdict === false ? "over" : "some";
+      const words2 = { "": "nichts eingetragen", plan: "geplant", ok: "im Ziel", over: "über dem Ziel", some: "eingetragen" }[state];
+      return `<button data-action="kcal-open-day" data-day="${d}" aria-pressed="${d === day}" aria-label="${longDate(d)}, ${words2}"${d === app2.today ? ' class="today"' : ""}><span>${WD_SHORT[weekday(d)]}</span><b class="num">${dayOfMonth(d)}</b><i class="kdot ${state}" aria-hidden="true"></i></button>`;
+    }).join("")}</div>`;
+  }
   function summary(diary, day, today2) {
     const entries = entriesOn(diary, day);
     const total = sum(entries);
     const target = targetOn(diary, day);
     const goal = target?.kcal ?? null;
     const eaten = Math.round(total.kcal);
-    const rest = goal === null ? "" : eaten <= goal ? `Rest ${kcal(goal - eaten)}` : `${kcal(eaten - goal)} über dem Ziel`;
-    const bar = (value, max) => max ? `<div class="track" aria-hidden="true"><div style="width:${Math.min(100, Math.round(value / max * 100))}%"></div></div>` : "";
-    const macros = MACROS2.map((n) => {
+    const over = goal !== null && eaten > goal;
+    const side = goal === null ? "" : `<div class="khside"><p>${over ? "über dem Ziel" : "übrig"}</p><b class="num">${kcal(Math.abs(goal - eaten))}</b></div>`;
+    const percent = goal ? Math.round(eaten / goal * 100) : 0;
+    const tiles = MACROS2.map((n) => {
       const max = target?.[n] ?? null;
-      return `<div class="kmacro"><p><span>${NUTRIENT_NAMES[n]}</span><b class="num">${gram(total[n])}${max === null ? " g" : ` von ${gram(max)} g`}</b></p>${bar(total[n], max)}</div>`;
+      return `<div class="kmacro">${ring(max ? total[n] / max * 100 : 0, n)}<p><span>${SOFT[n] ?? NUTRIENT_NAMES[n]}</span><b class="num">${gram(total[n])}<small>${max === null ? " g" : ` / ${gram(max)} g`}</small></b></p></div>`;
     }).join("");
     const noFiber = entries.filter((e) => e.fiberUnknown).length;
     const notes = [noFiber ? `Bei ${noFiber} ${noFiber === 1 ? "Eintrag" : "Einträgen"} fehlen die Ballaststoffe. Sie zählen als 0.` : ""].filter(Boolean);
-    return `<div class="card ksum"><div class="ktop"><p class="kbig"><b class="num" id="kc-total">${kcal(total.kcal)}</b><span>kcal ${day > today2 ? "geplant" : "gegessen"}</span></p>
-<p class="kgoal num">${goal === null ? "Kein Ziel gesetzt" : `Ziel ${kcal(goal)}<br>${rest}`}</p></div>${bar(total.kcal, goal)}
-<div class="kmacros">${macros}</div>${notes.map((t) => `<p class="hint knote">${t}</p>`).join("")}</div>`;
+    return `<div class="ksum"><div class="khero"><div class="khtop"><div><p>kcal ${day > today2 ? "geplant" : "gegessen"}</p><b class="num khbig" id="kc-total">${kcal(total.kcal)}</b></div>${side}</div>
+${goal ? `<div class="khbar" aria-hidden="true"><div style="width:${Math.min(100, percent)}%"></div></div>` : ""}
+<p>${goal === null ? "Kein Ziel gesetzt" : `Ziel ${kcal(goal)} kcal · ${percent} % erreicht`}</p></div>
+<div class="kmacros">${tiles}</div>${notes.map((t) => `<p class="hint knote u-inset">${t}</p>`).join("")}</div>`;
   }
   function entryRow(e, select) {
     const picked = select?.ids.includes(e.id);
@@ -2483,19 +2505,9 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
     return `<button class="krow${picked ? " picked" : ""}" data-action="${select ? "kcal-toggle" : "kcal-entry"}" data-hold="kcal-select" data-id="${esc(e.id)}"${select ? ` aria-pressed="${picked}"` : ""}>${mark}<span class="kname"><b>${esc(e.name)}</b><span>${esc(sub)}${e.series ? " · Kopie" : ""}</span></span><span class="kval num">${kcal(e.kcal)}<small>kcal</small></span></button>`;
   }
   function timeline(diary, day, select) {
-    const entries = entriesOn(diary, day);
-    const meals = mealsOf(entries);
-    const hours = new Set(Array.from({ length: 17 }, (_, i) => i + 6));
-    meals.forEach((m) => hours.add(Number(m.time.slice(0, 2))));
-    return `<div class="card ktimeline">${[...hours].sort((a, b) => a - b).map((h) => {
-      const hh = String(h).padStart(2, "0");
-      const mine = meals.filter((m) => m.time.startsWith(hh));
-      const body = mine.map((m) => {
-        const head = m.entries.length > 1 || m.time !== `${hh}:00` ? `<p class="kmeal num">${m.time} Uhr · ${kcal(sum(m.entries).kcal)} kcal</p>` : "";
-        return `${head}${m.entries.map((e) => entryRow(e, select)).join("")}`;
-      }).join("");
-      return `<div class="khour${mine.length ? " filled" : ""}"><p class="khlabel num" aria-hidden="true">${hh}</p><div class="khbody">${body}</div>${select ? "" : `<button class="khadd" data-action="kcal-add" data-time="${hh}:00" aria-label="Um ${h} Uhr eintragen">${icon.plus(18)}</button>`}</div>`;
-    }).join("")}</div>`;
+    const meals = mealsOf(entriesOn(diary, day));
+    if (!meals.length) return `<div class="ktimeline empty"><p class="hint">Noch nichts eingetragen. Tipp auf „Eintragen“ oder auf einen Favoriten.</p></div>`;
+    return `<div class="ktimeline">${meals.map((m) => `<div class="khour filled"><p class="khlabel num">${m.time}</p><div class="khbody card">${m.entries.length > 1 ? `<p class="kmeal num">${m.time} Uhr · ${kcal(sum(m.entries).kcal)} kcal</p>` : ""}${m.entries.map((e) => entryRow(e, select)).join("")}</div></div>`).join("")}</div>`;
   }
   var FAVOURITES_SHOWN = 8;
   function favourites(diary) {
@@ -2503,9 +2515,9 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
     if (!list3.length) return "";
     const chips = list3.slice(0, FAVOURITES_SHOWN).map((f) => {
       const q = usualQuantity(f);
-      return `<button class="kchip" data-action="kcal-fav-add" data-id="${esc(f.id)}" aria-label="${esc(f.name)} mit ${esc(quantityText(q, f.measure))} eintragen">${icon.plus(16)}<span><b>${esc(f.name)}</b><small class="num">${kcal(nutrientsFor(f, q).kcal)} kcal · ${esc(q.portion ? `${num(q.count)} × ${q.portion.name}` : quantityText(q, f.measure))}</small></span></button>`;
+      return `<button class="kchip" data-action="kcal-fav-add" data-id="${esc(f.id)}" aria-label="${esc(f.name)} mit ${esc(quantityText(q, f.measure))} eintragen"><span class="kchead"><small class="num">${kcal(nutrientsFor(f, q).kcal)} kcal</small><i aria-hidden="true">${icon.plus(16)}</i></span><b>${esc(f.name)}</b><small>${esc(q.portion ? `${num(q.count)} × ${q.portion.name}` : quantityText(q, f.measure))}</small></button>`;
     }).join("");
-    return `<div class="stack"><h2 class="label">Favoriten</h2><div class="kchiprow">${chips}</div><p class="hint u-inset">Ein Tipp trägt die zuletzt benutzte Menge ein.${list3.length > FAVOURITES_SHOWN ? ` Alle ${list3.length} Favoriten stehen unter „Eintragen“.` : ""}</p></div>`;
+    return `<section class="stack"><h2 class="ktitle">Schnell eintragen</h2><div class="kchiprow">${chips}</div><p class="hint u-inset">Ein Tipp trägt die zuletzt benutzte Menge ein.${list3.length > FAVOURITES_SHOWN ? ` Alle ${list3.length} Favoriten stehen unter „Eintragen“.` : ""}</p></section>`;
   }
   function selectBar(k) {
     const n = k.select.ids.length;
@@ -2523,11 +2535,12 @@ ${sheet.error ? `<p class="error" role="alert">${esc(sheet.error)}</p>` : ""}
 ${viewSeg("tag")}
 ${k.note ? `<p class="hint u-inset" role="status">${esc(k.note)}</p>` : ""}
 ${k.persistent ? "" : '<p class="hint u-inset">In dieser Fassung lässt sich das Tagebuch nicht dauerhaft speichern. Es gilt, solange die Seite offen ist.</p>'}
+${weekStrip(app2, diary, day)}
 ${summary(diary, day, app2.today)}
-<button class="primary ico" data-action="kcal-add" data-time="">${icon.plus()}Eintragen</button>
 ${k.select ? "" : favourites(diary)}
-${timeline(diary, day, k.select?.where === "tag" ? k.select : null)}
-<p class="hint u-inset">${HOLD_HINT}</p>
+<section class="stack"><div class="ktitle-row"><h2 class="ktitle">Tagebuch</h2>${k.select ? "" : `<button class="textbtn" data-action="kcal-add" data-time="">${icon.plus()}Eintragen</button>`}</div>
+${timeline(diary, day, k.select?.where === "tag" ? k.select : null)}</section>
+${entriesOn(diary, day).length ? `<p class="hint u-inset">${HOLD_HINT}</p>` : ""}
 </div>${k.select?.where === "tag" ? selectBar(k) : ""}</div>`;
   }
   function monthView(app2, k) {
@@ -5008,13 +5021,16 @@ ${groups || '<p class="hint u-inset">Zu dieser Aktivität hat die Uhr keine weit
   var page2 = (title, id, body, foot = "", top = "Schließen") => `<div class="layer" data-action="backdrop"><div class="page kpage" role="dialog" aria-modal="true" aria-labelledby="${id}">
 <div class="page-top"><button type="button" data-action="kcal-back">${top}</button></div>
 <div class="page-title"><h1 class="title" id="${id}">${title}</h1></div><div class="page-body">${body}</div>${foot ? `<div class="page-foot">${foot}</div>` : ""}</div></div>`;
-  function foodRow(food2, select, usual = true) {
+  function foodRow(food2, select, usual = true, tile2 = false) {
     const q = usualQuantity(food2);
     const v = nutrientsFor(food2, q);
     const picked = select?.ids.includes(food2.id);
+    const amount3 = esc(quantityText(q, food2.measure));
     const mark = select ? `<span class="kcheck${picked ? " on" : ""}" aria-hidden="true">${picked ? icon.check(16) : ""}</span>` : `<button class="kstar${food2.favourite ? " on" : ""}" data-action="kcal-star" data-id="${esc(food2.id)}" aria-pressed="${food2.favourite}" aria-label="${food2.favourite ? "Aus den Favoriten nehmen" : "Zu den Favoriten"}: ${esc(food2.name)}">${icon.star(20)}</button>`;
-    const main = `<button class="kfmain" data-action="${select ? "kcal-toggle" : "kcal-food"}" data-hold="kcal-select-food" data-id="${esc(food2.id)}"${select ? ` aria-pressed="${picked}"` : ""}>${photo(food2)}<span class="kname"><b>${esc(food2.name)}</b><span>${food2.brand ? `${esc(food2.brand)} · ` : ""}${esc(quantityText(q, food2.measure))} · ${kcal(v.kcal)} kcal</span></span></button>`;
-    const plus = select || !usual ? "" : `<button class="kplus" data-action="kcal-quick-add" data-id="${esc(food2.id)}" aria-label="${esc(food2.name)} mit ${esc(quantityText(q, food2.measure))} eintragen">${icon.plus(18)}</button>`;
+    const sub = `${food2.brand ? `${esc(food2.brand)} · ` : ""}${amount3}${tile2 ? "" : ` · ${kcal(v.kcal)} kcal`}`;
+    const main = `<button class="kfmain" data-action="${select ? "kcal-toggle" : "kcal-food"}" data-hold="kcal-select-food" data-id="${esc(food2.id)}"${select ? ` aria-pressed="${picked}"` : ""}>${photo(food2)}<span class="kname"><b>${esc(food2.name)}</b><span>${sub}</span></span></button>`;
+    const plus = select || !usual ? "" : `<button class="kplus" data-action="kcal-quick-add" data-id="${esc(food2.id)}" aria-label="${esc(food2.name)} mit ${amount3} eintragen">${icon.plus(18)}</button>`;
+    if (tile2) return `<div class="kfood tile${picked ? " picked" : ""}"><div class="kfhead"><span class="kfk num">${kcal(v.kcal)} kcal</span>${mark}${plus}</div>${main}</div>`;
     return `<div class="kfood${picked ? " picked" : ""}">${mark}${main}${plus}</div>`;
   }
   function results(k) {
@@ -5037,11 +5053,11 @@ ${groups || '<p class="hint u-inset">Zu dieser Aktivität hat die Uhr keine weit
     const foods = listFoods(k.store.diary, k.list);
     const empty = { favoriten: "Noch keine Favoriten. Tipp bei einem Lebensmittel auf den Stern: in den Listen, in der Suche oder in der Mengenwahl.", zuletzt: "Noch nichts eingetragen.", eigene: "Noch keine eigenen Lebensmittel." }[k.list];
     const list3 = k.results ? results(k) : `<div class="seg" role="group" aria-label="Liste">${Object.entries(FOOD_LISTS).map(([key, text3]) => `<button data-action="kcal-list" data-list="${key}" aria-pressed="${k.list === key}">${text3}</button>`).join("")}</div>
-${foods.length ? `<div class="card kfoods">${foods.map((f) => foodRow(f, select)).join("")}</div><p class="hint u-inset">Plus trägt die zuletzt benutzte Menge ein, der Name öffnet die Mengenwahl. ${HOLD_HINT}</p>` : `<p class="hint u-inset">${empty}</p>`}`;
+${foods.length ? `<div class="kfoods tiles">${foods.map((f) => foodRow(f, select, true, true)).join("")}</div><p class="hint u-inset">Plus trägt die zuletzt benutzte Menge ein, der Name öffnet die Mengenwahl. ${HOLD_HINT}</p>` : `<p class="hint u-inset">${empty}</p>`}`;
     const body = `<div class="ktimeline-pick"><label for="kc-time">Uhrzeit</label><input class="input" id="kc-time" type="time" data-k="time" value="${esc(sheet.time)}"><p class="hint">${shortDate(sheet.day)}</p></div>
 <form class="ksearch" data-form="kcal-search" role="search" novalidate><input class="input" id="kc-q" type="search" data-k="query" value="${esc(k.query)}" placeholder="Lebensmittel suchen" autocomplete="off" enterkeyhint="search" aria-label="Lebensmittel suchen"><button class="secondary" type="submit">Suchen</button></form>
 ${k.results ? '<button class="textbtn" data-action="kcal-search-clear">Zurück zu den Listen</button>' : ""}
-<div class="kquick"><button class="secondary" data-action="kcal-scan">Strichcode</button><button class="secondary" data-action="kcal-quick">Nur Kalorien</button><button class="secondary" data-action="kcal-new" data-name="">Neu anlegen</button></div>
+<div class="kquick">${[["kcal-scan", icon.scan(), "Scannen", "Strichcode"], ["kcal-quick", icon.flame(), "Nur Kalorien", "ohne Lebens&shy;mittel"], ["kcal-new", icon.plus(), "Neu", "eigenes anlegen"]].map(([action2, symbol, title, text3]) => `<button data-action="${action2}"${action2 === "kcal-new" ? ' data-name=""' : ""}><i aria-hidden="true">${symbol}</i><b>${title}</b><span>${text3}</span></button>`).join("")}</div>
 ${sheet.note ? `<p class="hint u-inset" role="status">${esc(sheet.note)}</p>` : ""}
 ${list3}`;
     const foot = select ? `<div class="kselbar inpage"><p><b>${select.ids.length}</b> ausgewählt</p><div><button class="textbtn" data-action="kcal-select-cancel">Abbrechen</button><button class="primary small" data-action="kcal-copy-open"${select.ids.length ? "" : " disabled"}>Kopieren auf …</button></div></div>` : "";

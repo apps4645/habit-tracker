@@ -744,6 +744,93 @@ a { color: var(--accent); }
 .input.computed { background: transparent; border-style: dashed; color: var(--ink-2); }
 .field label small { font-weight: 400; color: var(--ink-2); }
 
+/* ================= Design B: Wochenleiste, Kalorienkachel, Ringe, Kacheln, Zeitlinie ================= */
+/* Farben der Nährwerte. Jede steht immer neben ihrem Namen. Hell etwas kräftiger, damit sie auf Weiß tragen. */
+.kview, .kpage { --n-protein: #2F9C8A; --n-carbs: #C28A1E; --n-fat: #7C5FD3; --n-fiber: #4F9E42; }
+html[data-theme='dark'] .kview, html[data-theme='dark'] .kpage { --n-protein: #5BBFAD; --n-carbs: #E9B35C; --n-fat: #B49BF2; --n-fiber: #8CCB7E; }
+.ktitle { font-size: 16px; line-height: 22px; font-weight: 600; padding: 0 8px; }
+.ktitle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.ktitle-row .textbtn { display: inline-flex; align-items: center; gap: 4px; }
+
+.kweek { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kweek button { height: 64px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; min-width: 0; }
+.kweek span { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--ink-2); }
+.kweek b { font-size: 17px; line-height: 22px; font-weight: 600; }
+.kweek .today { border-color: var(--accent); }
+.kweek button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+.kweek button[aria-pressed='true'] span, .kweek button[aria-pressed='true'] b { color: var(--on-accent); }
+.kdot { width: 6px; height: 6px; border-radius: 50%; box-sizing: border-box; }
+.kdot.ok { background: var(--accent); }
+.kdot.over { width: 8px; height: 8px; margin: -1px 0; border: 2px solid var(--danger); }
+.kdot.some, .kdot.plan { width: 8px; height: 2px; border-radius: 1px; background: var(--ink-2); margin: 2px 0; }
+.kweek button[aria-pressed='true'] .kdot.ok, .kweek button[aria-pressed='true'] .kdot.some, .kweek button[aria-pressed='true'] .kdot.plan { background: var(--on-accent); }
+.kweek button[aria-pressed='true'] .kdot.over { border-color: var(--on-accent); }
+
+.ksum { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+.khero { border-radius: 24px; padding: 18px; background: linear-gradient(135deg, #2F6F65 0%, #1D3E3A 100%); color: #FFFFFF; display: flex; flex-direction: column; gap: 14px; }
+.khero p { font-size: 13px; line-height: 18px; font-weight: 600; color: #CFEDE6; }
+.khtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.khbig { display: block; font-size: 44px; line-height: 48px; font-weight: 700; letter-spacing: -0.02em; }
+.khside { text-align: right; }
+.khside b { font-size: 22px; line-height: 28px; font-weight: 600; }
+.khbar { height: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.18); }
+.khbar div { height: 100%; border-radius: 10px; background: #EAF7F4; }
+.kmacros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kmacro { flex-direction: row; align-items: center; gap: 10px; padding: 12px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
+.kring { flex: none; transform: rotate(-90deg); }
+.kmacro p { min-width: 0; }
+.kmacro span { font-size: 12px; line-height: 15px; font-weight: 600; hyphens: manual; }
+.kmacro b { font-size: 18px; line-height: 24px; white-space: nowrap; }
+.kmacro b small { font-family: var(--text); font-size: 12px; font-weight: 400; color: var(--ink-2); }
+
+.kchiprow { display: flex; grid-template-columns: none; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.kchiprow::-webkit-scrollbar { display: none; }
+.kchip { flex: none; width: 132px; flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 12px; border-radius: 20px; border: 1px solid var(--line); }
+.kchip .kchead { flex-direction: row; align-items: center; justify-content: space-between; }
+.kchip .kchead small { font-size: 13px; line-height: 18px; font-weight: 600; }
+.kchip i { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+.kchip i svg { color: var(--on-accent); }
+.kchip b { font-size: 15px; line-height: 20px; }
+.kchiprow.two { margin: 0; padding: 0; }
+.kchiprow.two .kchip { flex: 1 1 0; width: auto; min-width: 0; }
+
+.ktimeline { padding: 0; display: flex; flex-direction: column; }
+.ktimeline > * + * { border-top: 0; }
+.ktimeline.empty { padding: 4px 8px; }
+.khour { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: stretch; min-height: 0; }
+.khlabel { position: relative; padding: 16px 0 0; text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.khour.filled .khlabel { color: var(--ink-2); }
+.khlabel::after { content: ''; position: absolute; left: 50%; top: 38px; bottom: 0; width: 2px; margin-left: -1px; background: var(--line); }
+.khour:last-child .khlabel::after { display: none; }
+.khbody { margin-bottom: 10px; border-radius: 18px; padding: 4px 6px; justify-content: flex-start; }
+.khbody > * + * { border-top: 0; }
+.kmeal { padding: 8px 8px 0; }
+
+/* Eintragen: drei Wege als Kacheln, Lebensmittel als Kacheln */
+.kquick { gap: 10px; }
+.kquick button { border-radius: 20px; padding: 14px 12px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; }
+.kquick i { width: 40px; height: 40px; border-radius: 14px; background: var(--tint); color: var(--accent); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.kquick b { font-size: 14px; line-height: 18px; font-weight: 600; overflow-wrap: break-word; }
+.kquick span { font-size: 12px; line-height: 16px; color: var(--ink-2); overflow-wrap: break-word; }
+.kfoods.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kfood.tile { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 6px 8px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.kfood.tile.picked { background: var(--seg); }
+.kfhead { display: flex; align-items: center; gap: 0; padding-left: 8px; min-height: 44px; }
+.kfk { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kfood.tile .kstar { width: 40px; }
+.kfood.tile .kplus { width: 32px; height: 32px; margin: 0 6px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); position: relative; }
+.kfood.tile .kplus::after { content: ''; position: absolute; inset: -6px; }
+.kfood.tile .kcheck { margin: 0 8px; }
+.kfood.tile .kfmain { padding: 2px 8px 4px; min-height: 48px; align-items: flex-start; }
+.kfood.tile .kname b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 350px) {
+  .kweek { gap: 4px; } .kweek button { border-radius: 12px; }
+  .kmacro { padding: 10px 8px; gap: 8px; } .kmacro b { font-size: 15px; } .kmacro b small { font-size: 11px; } .kring { width: 40px; height: 40px; }
+  .kfood.tile .kstar { width: 28px; } .kfood.tile .kplus { margin: 0 2px; } .kfhead { padding-left: 6px; } .kfk { font-size: 12px; }
+  .kquick button { padding: 12px 8px; }
+  .khbig { font-size: 38px; line-height: 42px; }
+}
+
 /* Neue Struktur: Leiste mit Plus in der Mitte, Unterseiten, Heute als Tagesübersicht, Einstellungen mit Zeilen. */
 
 /* ---------- Leiste ---------- */
