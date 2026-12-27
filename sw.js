@@ -1,9 +1,11 @@
 // Haelt die App im Geraet vor, damit sie ohne Netz startet.
 // Die Seite selbst kommt bevorzugt frisch aus dem Netz, damit neue Versionen ankommen; ohne Netz aus dem Vorrat.
 const OWN = 'habit-tracker-';
-const CACHE = 'habit-tracker-10873f9bcb';
+const CACHE = 'habit-tracker-06e1ef06c4';
 // Übungsbilder: werden nach dem Start im Hintergrund vorgehalten; fehlt eines, startet die App trotzdem.
 const IMAGES = ["img/arnold-press.webp","img/aufrechtes-rudern.webp","img/ausfallschritte.webp","img/bankdruecken.webp","img/bizeps-curls.webp","img/bulgarian-split-squats.webp","img/cardio-crosstrainer.webp","img/cardio-laufband-gehen.webp","img/cardio-radfahren.webp","img/cardio-rudern.webp","img/crunch-gewicht.webp","img/crunches.webp","img/curls-liegend.webp","img/enges-bankdruecken.webp","img/farmers-walk.webp","img/fliegende.webp","img/frontheben.webp","img/goblet-squats.webp","img/hammer-curls.webp","img/hip-thrust.webp","img/kickbacks.webp","img/kniebeugen-koerpergewicht.webp","img/kniebeugen-kurzhanteln.webp","img/konzentrations-curls.webp","img/liegestuetze.webp","img/reverse-flys.webp","img/rudern-einarmig.webp","img/rudern-schraegbank.webp","img/rudern-vorgebeugt.webp","img/rumaenisches-kreuzheben.webp","img/russian-twist.webp","img/schraegbank-curls.webp","img/schraegbank-fliegende.webp","img/schraegbankdruecken.webp","img/schulterdruecken.webp","img/seitbeugen.webp","img/seitheben.webp","img/shrugs.webp","img/split-squats.webp","img/step-ups.webp","img/stirndruecken.webp","img/trizeps-ueber-kopf.webp","img/ueberzuege.webp","img/wadenheben.webp"];
+// Nährstofftabelle (Bundeslebensmittelschlüssel): wie die Bilder im Hintergrund, damit sie auch ohne Netz da ist.
+const EXTRAS = ['bls.json'];
 // Beim Server nachfragen statt eine vielleicht veraltete Kopie des Browsers zu nehmen.
 const fresh = (path) => new Request(path, { cache: 'no-cache' });
 const SHELL = ['./', 'index.html', 'app.js', 'seed.js', 'boot.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -18,7 +20,7 @@ function patient(request) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map(fresh)).then(() => { Promise.allSettled(IMAGES.map((path) => c.add(path))); })).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map(fresh)).then(() => { Promise.allSettled([...IMAGES, ...EXTRAS].map((path) => c.add(path))); })).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
