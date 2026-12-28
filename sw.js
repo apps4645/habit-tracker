@@ -1,7 +1,7 @@
 // Haelt die App im Geraet vor, damit sie ohne Netz startet.
 // Die Seite selbst kommt bevorzugt frisch aus dem Netz, damit neue Versionen ankommen; ohne Netz aus dem Vorrat.
 const OWN = 'habit-tracker-';
-const CACHE = 'habit-tracker-3b4dcfcf2d';
+const CACHE = 'habit-tracker-97998c40fb';
 // Übungsbilder: werden nach dem Start im Hintergrund vorgehalten; fehlt eines, startet die App trotzdem.
 const IMAGES = ["img/arnold-press.webp","img/aufrechtes-rudern.webp","img/ausfallschritte.webp","img/bankdruecken.webp","img/bizeps-curls.webp","img/bulgarian-split-squats.webp","img/cardio-crosstrainer.webp","img/cardio-laufband-gehen.webp","img/cardio-radfahren.webp","img/cardio-rudern.webp","img/crunch-gewicht.webp","img/crunches.webp","img/curls-liegend.webp","img/enges-bankdruecken.webp","img/farmers-walk.webp","img/fliegende.webp","img/frontheben.webp","img/goblet-squats.webp","img/hammer-curls.webp","img/hip-thrust.webp","img/kickbacks.webp","img/kniebeugen-koerpergewicht.webp","img/kniebeugen-kurzhanteln.webp","img/konzentrations-curls.webp","img/liegestuetze.webp","img/reverse-flys.webp","img/rudern-einarmig.webp","img/rudern-schraegbank.webp","img/rudern-vorgebeugt.webp","img/rumaenisches-kreuzheben.webp","img/russian-twist.webp","img/schraegbank-curls.webp","img/schraegbank-fliegende.webp","img/schraegbankdruecken.webp","img/schulterdruecken.webp","img/seitbeugen.webp","img/seitheben.webp","img/shrugs.webp","img/split-squats.webp","img/step-ups.webp","img/stirndruecken.webp","img/trizeps-ueber-kopf.webp","img/ueberzuege.webp","img/wadenheben.webp"];
 // Nährstofftabelle (Bundeslebensmittelschlüssel): wie die Bilder im Hintergrund, damit sie auch ohne Netz da ist.
@@ -37,6 +37,7 @@ self.addEventListener('fetch', (event) => {
   // Fremde Server (Garmin) gehen den Vorrat nichts an: Ihre Antworten werden nie aufgehoben. Ausnahme: die Schriften.
   if (url.origin !== self.location.origin && !/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
   if (url.pathname.endsWith('/version.json')) return; // immer frisch aus dem Netz, nie aus dem Vorrat
+  if (url.searchParams.has('frisch')) return; // Dateien einer neuen Version (ui/update.js): nie die alte Kopie aus dem Vorrat
   // Die Antwort geht an die Seite, eine Kopie in den Vorrat. waitUntil hält den Helfer wach, bis die Kopie abgelegt ist:
   // Wird er vorher beendet (etwa weil gerade eine neue Fassung übernimmt), bliebe die Antwort an die Seite sonst stecken.
   const keep = (response) => {
